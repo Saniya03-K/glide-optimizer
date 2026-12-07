@@ -1,9 +1,9 @@
 import sqlite3
+import os
 import pandas as pd
 import numpy as np
 
-# db path - hardcoded because os.path.join was giving me grief
-db = '../data/glide.db'
+db = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'glide.db')
 
 # caching so we don't hammer the db every single call
 polar_cache = {}
@@ -11,24 +11,19 @@ ac_cache = {}
 drag_cache = {}
 
 def get_drag_params(ac_id, ac):
-    # i was cheating before and using raw airfoil cd, which gave like 87:1 glide
-    # real light planes are 8-10:1, so add the rest of the drag
-    #   cd_total = cd0 + cl^2/(pi*e*AR) + cd_prop
-    # oswald 0.7 is a typical number for fixed gear strut braced stuff
-    # prop is eyeballed - windmilling fixed pitch adds some drag
+    # was using airfoil cd as total cd, gave 87:1 glide which is nonsense
+    # real light planes are ~9:1 so add parasite + induced + prop drag
     if ac_id in drag_cache:
         return drag_cache[ac_id]
     
     AR = float(ac['aspect_ratio'])
-    e = 0.70
+    e = 0.7
     cd_prop = 0.015
     
-    # fit cd0 so the max L/D matches the POH number we already have in the db
-    # max L/D = sqrt(pi*e*AR / (4*(cd0+cd_prop))) if you do the math
+    # fit cd0 so max L/D hits the poh number we have in the db
     ld = float(ac['ref_cl_over_cd'])
     cd0 = (np.pi * e * AR) / (4 * ld**2) - cd_prop
     
-    # don't let it go negative or weird
     if cd0 < 0.005:
         cd0 = 0.005
     
@@ -37,7 +32,6 @@ def get_drag_params(ac_id, ac):
 
 def get_polar_data(ac_id):
     # loads cl/cd data for one aircraft
-    # note cd gets replaced with total aircraft drag below, not airfoil cd
     if ac_id in polar_cache:
         return polar_cache[ac_id]
     
@@ -46,10 +40,7 @@ def get_polar_data(ac_id):
     d = pd.read_sql_query(q, con)
     con.close()
     
-    # stash the raw airfoil cd so we can still plot it if we want
-    d['cd_airfoil'] = d['cd']
-    
-    # now swap in the real drag polar
+    # swap airfoil cd for total aircraft drag
     ac = get_aircraft_data(ac_id)
     if ac is None:
         raise ValueError(f"aircraft {ac_id} not in db")
@@ -83,7 +74,6 @@ def get_max_glide(ac_id):
 
 def get_cl_cd(ac_id, alpha):
     # interpolate cl and cd if the angle isn't exactly in the data
-    # cd here is already the total aircraft cd, not the airfoil one
     d = get_polar_data(ac_id)
     
     # exact match, easy
@@ -127,7 +117,6 @@ def calc_performance(aircraft_id, altitude_ft, alpha_deg, weight_lbs, wind_kts):
     # main function. speed comes from lift equation
     # V = sqrt(2W / (rho * S * CL))
     # originally used POH speed but that was wrong
-    # cd here is the total aircraft cd now (see get_polar_data)
     
     RHO = 0.0023769   # slug/ft^3
     K2F = 1.68781     # knots to fps
@@ -188,13 +177,12 @@ def calc_performance(aircraft_id, altitude_ft, alpha_deg, weight_lbs, wind_kts):
 
 # quick test
 if __name__ == "__main__":
-    # check the L/D comes out near the POH numbers now
     for i in [1, 2, 3]:
         mg, ba = get_max_glide(i)
-        print(f"ac {i}: L/D = {mg:.2f} @ {ba:.1f} deg")
+        print(f"ac {i}: L/D = {mg:.2f} @ {ba:.1f}")
     
     r = calc_performance(2, 6000, 5.0, 2000, 10)
-    print(f"\ncl={r['cl']:.4f}, cd={r['cd']:.5f}")
+    print(f"cl={r['cl']:.4f}, cd={r['cd']:.5f}")
     print(f"gr={r['glide_ratio_air']:.2f}, spd={r['v_airspeed_kts']:.1f} kts")
     print(f"dist={r['dist_ground_nm']:.2f} nm")
     print("ok")
