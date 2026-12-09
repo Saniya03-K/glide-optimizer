@@ -22,8 +22,11 @@ features = [
 ]
 target = 'dist_ground_nm'
 
-# baseline formula for residual learning (prof's suggestion)
-df['baseline'] = (df['altitude_ft'] * 0.012) + (df['alpha_deg'] * 1.5) - (df['wind_kts'] * 0.6)
+
+# baseline fitted to current data - old hardcoded coefs were on the 86-nm scale
+bl = LinearRegression()
+bl.fit(df[['altitude_ft', 'alpha_deg', 'wind_kts']], df[target])
+df['baseline'] = bl.predict(df[['altitude_ft', 'alpha_deg', 'wind_kts']])
 df['residual'] = df[target] - df['baseline']
 
 print(f"\nmean residual: {df['residual'].mean():.2f}")
@@ -41,7 +44,6 @@ _, _, y_train_res, y_test_res = train_test_split(
 
 print(f"\ntrain: {len(X_train)}, test: {len(X_test)}")
 
-# ============================================================
 # PART 1: DIRECT MODEL (predicts distance directly)
 # ============================================================
 print("\n" + "-" * 60)
@@ -76,7 +78,7 @@ rf_r2_d = r2_score(y_test_direct, pred_rf_d)
 
 print(f"  time: {rf_time:.2f}s, rmse: {rf_rmse_d:.2f}, mae: {rf_mae_d:.2f}, r2: {rf_r2_d:.4f}")
 
-# ============================================================
+
 # PART 2: RESIDUAL MODEL (predicts the correction)
 # ============================================================
 print("\n" + "-" * 60)
@@ -116,7 +118,6 @@ rf_r2_r = r2_score(y_test_direct, final_rf)
 
 print(f"  time: {rf_time_r:.2f}s, rmse: {rf_rmse_r:.2f}, mae: {rf_mae_r:.2f}, r2: {rf_r2_r:.4f}")
 
-# ============================================================
 # COMPARISON
 # ============================================================
 print("\n" + "=" * 60)
@@ -157,7 +158,6 @@ fi = pd.DataFrame({
 }).sort_values('Direct_Importance', ascending=False)
 fi.to_csv('data/feature_importance.csv', index=False)
 
-# ============================================================
 # SHAP FOR BOTH MODELS
 # ============================================================
 print("\n" + "-" * 60)
