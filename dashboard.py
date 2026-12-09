@@ -233,7 +233,7 @@ try:
                 ax4.legend()
                 ax4.invert_yaxis()
                 st.pyplot(fig4)
-                st.caption("*Direct model relies on altitude and wind. Residual model shifts focus to alpha and aircraft features.*")
+                st.caption("*Direct model splits between altitude and wind. Residual model still leans on wind, but alpha's contribution triples (4.1% → 13.9%) — the ML captures nonlinear lift-drag structure the linear baseline misses.*")
         else:
             st.info("Run train_models.py to generate ML results.")
     except Exception as e:
@@ -268,7 +268,7 @@ try:
         if os.path.exists('data/shap_wind_residual.png'):
             st.image('data/shap_wind_residual.png', width=500)
 
-    st.caption("*Direct model: wind decreases distance. Residual model: formula already handles wind, so ML correction is smaller.*")
+    st.caption("*Direct model: wind strongly decreases distance. Residual model: formula absorbs most of the wind effect, so remaining correction is smaller in magnitude.*")
 
 except Exception as e:
     st.error(f"An error occurred: {e}")
