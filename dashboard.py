@@ -11,7 +11,7 @@ from optimizer import golden_section
 
 # --- openweathermap api ---
 def fetch_wind(city="London"):
-    api_key = "59ecb0a05890748b5795a65c07ad69c9"
+    api_key = st.secrets["OPENWEATHER_API_KEY"]
     url = f"http://api.openweathermap.org/data/2.5/weather?q={city}&appid={api_key}&units=metric"
     try:
         r = requests.get(url, timeout=5)
@@ -59,29 +59,29 @@ alt = st.sidebar.slider("Altitude (ft)", 1000, 12000, 6000, 100)
 wt = st.sidebar.slider("Aircraft Weight (lbs)", int(empty_w), int(max_w), int((empty_w + max_w) / 2), 10)
 
 # session state for wind
+if "pending_wind" in st.session_state:
+    st.session_state.wind_kts = st.session_state.pop("pending_wind")
 if "wind_kts" not in st.session_state:
     st.session_state.wind_kts = 10
 wind_kts = st.sidebar.slider(
     "Headwind (kts) [+], Tailwind (kts) [-]",
     -20.0, 50.0,
-    value=float(st.session_state.wind_kts),
-    step=1.0
+    step=1.0,
+    key="wind_kts"
 )
-st.session_state.wind_kts = wind_kts
 
 # live weather
 st.sidebar.divider()
 st.sidebar.subheader("🌦️ Live Weather")
 city = st.sidebar.text_input("Enter City", "London")
 if st.sidebar.button("Fetch Live Wind"):
-    wind_kts, error = fetch_wind(city)
+    wind_val, error = fetch_wind(city)
     if error:
         st.sidebar.error(f"Could not fetch wind: {error}")
     else:
-        st.sidebar.success(f"Live Wind: **{wind_kts:.1f} kts**")
-        st.session_state.wind_kts = wind_kts
+        st.sidebar.success(f"Live Wind: **{wind_val:.1f} kts**")
+        st.session_state.pending_wind = wind_val
         st.rerun()
-
 st.sidebar.divider()
 
 # angle of attack
